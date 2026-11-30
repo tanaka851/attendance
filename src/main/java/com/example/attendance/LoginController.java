@@ -7,6 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
@@ -21,17 +22,28 @@ public class LoginController {
         return "login";
     }
 
-    // 2. ログイン実行（出退勤ダッシュボード画面 / に移動）
+    // 2. ログイン実行（パスワード照合）
     @PostMapping("/login")
-    public String doLogin(@RequestParam("employeeId") Long employeeId, HttpSession session) {
-        session.setAttribute("loginEmpId", employeeId);
+    public String doLogin(@RequestParam("employeeId") Long employeeId,
+                          @RequestParam("password") String password,
+                          HttpSession session,
+                          RedirectAttributes redirectAttributes) {
+
+        Employee emp = employeeRepository.findById(employeeId).orElse(null);
+
+        if (emp == null || emp.getPassword() == null || !emp.getPassword().equals(password)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "パスワードが正しくありません。");
+            return "redirect:/login";
+        }
+
+        session.setAttribute("loginEmpId", emp.getId());
         return "redirect:/"; // static/index.html が開きます
     }
 
     // 3. ログアウト
     @GetMapping("/logout")
     public String logout(HttpSession session) {
-        session.invalidate(); // ログアウトしたらセッションを破棄
+        session.invalidate();
         return "redirect:/login";
     }
 }

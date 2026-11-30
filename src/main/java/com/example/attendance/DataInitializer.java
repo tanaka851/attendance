@@ -17,31 +17,50 @@ public class DataInitializer implements CommandLineRunner {
     private final AttendanceRepository attendanceRepository;
 
     @Override
-    @Transactional // データの整合性とID取得を確実にする
+    @Transactional
     public void run(String... args) {
         try {
             if (employeeRepository.count() > 0) {
-                return; // 既にデータがあればスキップ
+                // 既存データの補正（上司フラグやパスワードが未設定なら補完する）
+                for (Employee emp : employeeRepository.findAll()) {
+                    boolean changed = false;
+                    if ("01".equals(emp.getEmployeeNo()) && emp.getManager() == null) {
+                        emp.setManager(true);
+                        changed = true;
+                    }
+                    if (emp.getPassword() == null || emp.getPassword().isBlank()) {
+                        emp.setPassword("1234");
+                        changed = true;
+                    }
+                    if (changed) {
+                        employeeRepository.save(emp);
+                    }
+                }
+                return;
             }
 
             LocalDate today = LocalDate.now();
 
-            // 1. 社員データの登録
+            // 1. 社員データの登録（初期パスワードは全員 "1234"）
             Employee emp1 = employeeRepository.save(Employee.builder()
                     .employeeNo("01").name("山田太郎").department("開発第1部")
-                    .phone("090-1234-5678").email("taro@example.com").note("").build());
+                    .phone("090-1234-5678").email("taro@example.com").note("")
+                    .manager(true).password("1234").build());
 
             Employee emp2 = employeeRepository.save(Employee.builder()
                     .employeeNo("02").name("鈴木一郎").department("開発第1部")
-                    .phone("080-3333-4444").email("suzuki@example.com").note("午前中外出").build());
+                    .phone("080-3333-4444").email("suzuki@example.com").note("午前中外出")
+                    .manager(false).password("1234").build());
 
             Employee emp3 = employeeRepository.save(Employee.builder()
                     .employeeNo("03").name("佐藤花子").department("開発第1部")
-                    .phone("090-5555-6666").email("sato@example.com").note("").build());
+                    .phone("090-5555-6666").email("sato@example.com").note("")
+                    .manager(false).password("1234").build());
 
             Employee emp4 = employeeRepository.save(Employee.builder()
                     .employeeNo("04").name("田中次郎").department("開発第1部")
-                    .phone("090-7777-8888").email("tanaka@example.com").note("").build());
+                    .phone("090-7777-8888").email("tanaka@example.com").note("")
+                    .manager(false).password("1234").build());
 
             // 2. 本日の打刻・勤務データ登録
             attendanceRepository.save(AttendanceRecord.builder()
@@ -63,7 +82,6 @@ public class DataInitializer implements CommandLineRunner {
             log.info("初期データの登録が正常に完了しました。");
 
         } catch (Exception e) {
-            // エラーが起きてもサーバーを停止させず、原因ログを出力する
             log.error("初期データ登録中にエラーが発生しました: {}", e.getMessage(), e);
         }
     }

@@ -19,6 +19,8 @@
     .grid { display: flex; gap: 20px; }
     .card { flex: 1; border: 1px solid #ddd; border-radius: 6px; padding: 15px; background: #fff; }
     textarea { width: 95%; height: 80px; margin-top: 5px; }
+    textarea:disabled { background-color: #f0f0f0; color: #888; cursor: not-allowed; }
+    button:disabled { cursor: not-allowed; opacity: 0.6; }
     .nav-link { display: inline-block; padding: 6px 12px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; }
     .nav-link:hover { background: #0056b3; }
   </style>
@@ -34,7 +36,7 @@
     </div>
     <div>
       勤務場所: 
-      <select id="work-location">
+      <select id="work-location" onchange="saveLocation()">
         <option value="オフィス">オフィス</option>
         <option value="自宅">自宅(リモート)</option>
         <option value="客先/外出先">客先/外出先</option>
@@ -67,10 +69,10 @@
       <p>・出勤日数: 16日</p>
     </div>
     <div class="card">
-      <h3>仕事内容の報告</h3>
-      <textarea id="daily-report" placeholder="本日の業務進捗を入力"></textarea>
+      <h3>仕事内容の報告 <span id="report-note" style="font-size:12px; color:#666;">（会社以外の場合）</span></h3>
+      <textarea id="daily-report" placeholder="本日の作業内容を入力"></textarea>
       <br>
-      <button onclick="saveReport()" style="margin-top:5px; padding: 6px 12px; cursor: pointer;">報告を保存</button>
+      <button id="btn-report" onclick="saveReport()" style="margin-top:5px; padding: 6px 12px; cursor: pointer;">作業内容を登録</button>
       <hr>
       <h4>【社内アナウンス】</h4>
       <p style="font-size:12px;">・2026/10/20: 来月のシフト希望提出期限について</p>
@@ -88,6 +90,17 @@
     const now = new Date();
     document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
   }, 1000);
+
+  // 会社以外のときだけ作業内容を入力可能にする制御（U-06）
+  function toggleReportArea() {
+    const location = document.getElementById('work-location').value;
+    const isOffice = (location === 'オフィス');
+    document.getElementById('daily-report').disabled = isOffice;
+    document.getElementById('btn-report').disabled = isOffice;
+    document.getElementById('report-note').innerText = isOffice
+      ? '（※勤務場所が会社以外のときのみ入力できます）'
+      : '（入力可能）';
+  }
 
   // 画面の初期化・データ取得
   async function loadDashboard() {
@@ -107,9 +120,12 @@
       `現在のステータス: <span style="color:${color}; font-weight:bold;">● ${data.statusLabel}</span>` +
       (data.clockInTime ? ` (出勤 ${data.clockInTime})` : "");
     
-    if (data.clockInTime) {
-      document.getElementById('history').innerText = `本日の打刻履歴: ${data.clockInTime} [出勤]`;
-    }
+    // 出勤・退勤の打刻履歴表示
+    let historyList = [];
+    if (data.clockInTime) historyList.push(`${data.clockInTime} [出勤]`);
+    if (data.clockOutTime) historyList.push(`${data.clockOutTime} [退勤]`);
+    document.getElementById('history').innerText =
+      "本日の打刻履歴: " + (historyList.length > 0 ? historyList.join(" / ") : "なし");
 
     document.getElementById('daily-report').value = data.dailyReport || "";
 
@@ -117,6 +133,7 @@
     if (data.workLocation) {
       document.getElementById('work-location').value = data.workLocation;
     }
+    toggleReportArea();
 
     // ボタンの活性・非活性制御
     document.getElementById('btn-in').disabled = (data.status !== 'BEFORE_WORK');
@@ -125,26 +142,42 @@
     document.getElementById('btn-break-end').disabled = (data.status !== 'ON_BREAK');
   }
 
-  // 打刻API呼び出し
+  // 打刻API呼び出し（U-02）
   async function stamp(type) {
     const location = document.getElementById('work-location').value;
-    await fetch('/api/stamp', {
+    const res = await fetch('/api/stamp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stampType: type, workLocation: location })
     });
+    const data = await res.json();
+    alert(data.message);
     loadDashboard();
   }
 
-  // 日報保存API呼び出し
+  // 勤務場所登録API呼び出し（U-03）
+  async function saveLocation() {
+    const location = document.getElementById('work-location').value;
+    toggleReportArea();
+    const res = await fetch('/api/location', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workLocation: location })
+    });
+    const data = await res.json();
+    alert(data.message);
+  }
+
+  // 作業内容登録API呼び出し（U-06）
   async function saveReport() {
     const text = document.getElementById('daily-report').value;
-    await fetch('/api/report', {
+    const res = await fetch('/api/report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ report: text })
     });
-    alert("日報を保存しました！");
+    const data = await res.json();
+    alert(data.message);
   }
 
   loadDashboard();

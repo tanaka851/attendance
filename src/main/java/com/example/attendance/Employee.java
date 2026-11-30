@@ -17,4 +17,11 @@ public class Employee {
     private String phone;        // 電話番号
     private String email;        // メールアドレス
     private String note;         // 備考/特記事項
+
+    private Boolean manager;     // 上司フラグ（true: 上司 / falseまたはnull: 一般）
+    private String password;     // ログインパスワード
+
+    public boolean isManagerAccount() {
+        return Boolean.TRUE.equals(this.manager);
+    }
 }

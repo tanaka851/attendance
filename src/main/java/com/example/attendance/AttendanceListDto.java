@@ -6,6 +6,7 @@ import lombok.Getter;
 @Getter
 @Builder
 public class AttendanceListDto {
+    private Long id;
     private String no;
     private String name;
     private String statusLabel;  // "出勤中", "退勤", "未出勤"

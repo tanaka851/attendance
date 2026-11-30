@@ -6,4 +6,5 @@ import java.util.Optional;
 
 public interface AttendanceRepository extends JpaRepository<AttendanceRecord, Long> {
     Optional<AttendanceRecord> findByEmployeeIdAndTargetDate(Long employeeId, LocalDate targetDate);
+    void deleteByEmployeeId(Long employeeId);
 }
