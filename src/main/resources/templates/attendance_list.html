@@ -13,7 +13,7 @@
         .container {
             border: 1px solid #333;
             padding: 20px 25px;
-            max-width: 980px;
+            max-width: 1180px;
             margin: 0 auto;
             background-color: #fff;
         }
@@ -202,17 +202,30 @@
 
     <!-- 所属部署の勤怠状況 見出し -->
     <div class="table-header">
-        <span>■ 所属部署の勤怠状況（所属: <span th:text="${department}">開発第1部</span>）</span>
+        <span>■ 所属部署の勤怠状況（表示: <span th:text="${department}">開発第1部</span>）</span>
         <span>対象日: <span th:text="${#temporals.format(targetDate, 'yyyy/MM/dd')}">2026/10/21</span></span>
     </div>
 
     <!-- 絞り込みツールバー -->
     <div class="table-tools">
         <div>
+            <!-- 上司専用の表示部署切り替え -->
+            <form th:if="${isManager}" th:action="@{/attendance/list}" method="get" style="display: inline; margin-right: 12px;">
+                表示部署:
+                <select name="dept" onchange="this.form.submit()">
+                    <option value="ALL" th:selected="${selectedDept == 'ALL'}">すべての部署</option>
+                    <option th:each="d : ${departments}"
+                            th:value="${d}"
+                            th:text="${d}"
+                            th:selected="${selectedDept == d}"></option>
+                </select>
+            </form>
+
             絞り込み:
             <select id="statusFilter" onchange="filterTable()">
                 <option value="ALL">すべて ▼</option>
                 <option value="勤務中">出勤中（勤務中）</option>
+                <option value="休憩中">休憩中</option>
                 <option value="退勤済">退勤（退勤済）</option>
                 <option value="未出勤">未出勤</option>
             </select>
@@ -226,40 +239,47 @@
         </div>
     </div>
 
-    <!-- 勤怠一覧テーブル -->
+    <!-- 勤怠一覧テーブル（一般ユーザーはNo〜退勤時刻の6列のみ表示） -->
     <table id="attendanceTable">
         <thead>
             <tr>
                 <th style="width: 50px;">No</th>
-                <th style="width: 110px;">氏名</th>
-                <th style="width: 90px;">勤怠状況</th>
-                <th style="width: 100px;">勤務場所</th>
-                <th style="width: 140px;">電話番号</th>
-                <th style="width: 210px;">メールアドレス</th>
-                <th>備考</th>
-                <th th:if="${isManager}" style="width: 80px;">操作</th>
+                <th style="width: 100px;">氏名</th>
+                <th th:if="${isManager}" style="width: 90px;">部署</th>
+                <th style="width: 85px;">勤怠状況</th>
+                <th style="width: 85px;">勤務場所</th>
+                <th style="width: 75px;">出勤時刻</th>
+                <th style="width: 75px;">退勤時刻</th>
+                <th th:if="${isManager}" style="width: 125px;">電話番号</th>
+                <th th:if="${isManager}" style="width: 185px;">メールアドレス</th>
+                <th th:if="${isManager}">備考</th>
+                <th th:if="${isManager}" style="width: 135px;">操作</th>
             </tr>
         </thead>
         <tbody>
             <tr th:each="row : ${attendanceList}">
                 <td class="center" th:text="${row.no}">01</td>
                 <td th:text="${row.name}">山田太郎</td>
+                <td th:if="${isManager}" class="center" th:text="${row.department}">開発第1部</td>
                 <td class="center status-col" th:text="${row.statusLabel}">勤務中</td>
                 <td class="center" th:text="${row.workLocation}">オフィス</td>
-                <td th:text="${row.phone}">090-1234-5678</td>
-                <td th:text="${row.email}">taro@example.com</td>
-                <td th:text="${row.note}">(自分)</td>
-                <td class="center" th:if="${isManager}">
+                <td class="center" th:text="${row.clockInTime}">09:00</td>
+                <td class="center" th:text="${row.clockOutTime}">18:00</td>
+                <td th:if="${isManager}" th:text="${row.phone}">090-1234-5678</td>
+                <td th:if="${isManager}" th:text="${row.email}">taro@example.com</td>
+                <td th:if="${isManager}" th:text="${row.note}">(自分)</td>
+                <td class="center" th:if="${isManager}" style="white-space: nowrap;">
+                    <a th:href="@{/attendance/summary(employeeId=${row.id})}" class="btn">[ 集計 ]</a>
                     <form th:if="${row.id != loginEmpId}"
                           th:action="@{/attendance/list/delete-employee}"
                           method="post"
-                          style="margin: 0;"
+                          style="display: inline; margin: 0;"
                           th:data-name="${row.name}"
                           onsubmit="return confirm(this.dataset.name + 'さんを削除してもよろしいですか？');">
                         <input type="hidden" name="employeeId" th:value="${row.id}" />
+                        <input type="hidden" name="dept" th:value="${selectedDept}" />
                         <button type="submit" class="btn btn-danger">[ 削除 ]</button>
                     </form>
-                    <span th:if="${row.id == loginEmpId}">-</span>
                 </td>
             </tr>
         </tbody>
@@ -286,7 +306,7 @@
                 </div>
                 <div class="form-group">
                     <label>所属部署 <span class="badge-opt">[任意]</span> :</label>
-                    <input type="text" name="department" th:placeholder="${department} + '（空欄時）'" style="width: 220px;" />
+                    <input type="text" name="department" th:placeholder="${myEmployee.department} + '（空欄時）'" style="width: 220px;" />
                 </div>
             </div>
             <div class="form-row">
@@ -315,8 +335,11 @@
     </fieldset>
 
     <!-- メニューに戻る -->
-    <div>
+    <div style="display: flex; gap: 10px;">
         <a href="/" class="btn">[ メニューに戻る ]</a>
+        <a th:href="@{/attendance/summary}"
+           class="btn"
+           th:text="${isManager} ? '[ 勤務時間集計へ ]' : '[ 部署内の月間出退勤へ ]'">[ 勤務時間集計へ ]</a>
     </div>
 </div>
 

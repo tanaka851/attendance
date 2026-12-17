@@ -21,8 +21,10 @@ public class AttendanceRecord {
 
     private LocalTime clockInTime;
     private LocalTime clockOutTime;
+    private LocalTime breakStartTime; // 追加: 休憩開始時刻
+    private Long breakMinutes;        // 追加: 当日の累計休憩時間（分）
     private String workLocation;
-    
+
     @Column(columnDefinition = "TEXT")
     private String dailyReport;
 }

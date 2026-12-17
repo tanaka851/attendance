@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${isManager} ? '勤務時間集計（管理者用）' : '月間出退勤一覧（部署内）'">勤務時間集計</title>
+    <style>
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            margin: 20px;
+            font-size: 14px;
+            color: #111;
+        }
+        .container {
+            border: 1px solid #333;
+            padding: 20px 25px;
+            max-width: 1120px;
+            margin: 0 auto;
+            background-color: #fff;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .user-info {
+            font-size: 14px;
+        }
+        .user-info a {
+            margin-left: 8px;
+            text-decoration: none;
+            color: #0056b3;
+        }
+        .breadcrumb {
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #555;
+        }
+        .filter-box {
+            border: 1px solid #777;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            border-radius: 3px;
+            background-color: #fafafa;
+        }
+        .filter-box legend {
+            font-weight: bold;
+            padding: 0 6px;
+        }
+        .filter-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        select, input[type="month"] {
+            padding: 5px 8px;
+            border: 1px solid #aaa;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .btn {
+            padding: 5px 12px;
+            cursor: pointer;
+            border: 1px solid #666;
+            background: #eee;
+            border-radius: 3px;
+            font-size: 13px;
+            text-decoration: none;
+            color: black;
+            display: inline-block;
+        }
+        .btn:hover { background: #ddd; }
+
+        .summary-cards {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .summary-card {
+            flex: 1;
+            border: 1px solid #555;
+            padding: 12px 15px;
+            background-color: #f9f9f9;
+            border-radius: 3px;
+        }
+        .summary-card .label {
+            font-size: 12px;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .summary-card .value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #555;
+            padding: 7px 9px;
+            text-align: left;
+            font-size: 13px;
+        }
+        th {
+            background-color: #f2f2f2;
+            text-align: center;
+            font-weight: bold;
+        }
+        td.center { text-align: center; }
+        tr.weekend { background-color: #f8f9fa; color: #666; }
+        .note-warn { color: #d9534f; font-size: 12px; font-weight: bold; }
+        .note-info { color: #0056b3; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1 th:text="${isManager} ? '勤怠管理システム（管理者：勤務時間集計）' : '勤怠管理システム（部署内：月間出退勤一覧）'">勤怠管理システム</h1>
+        <div class="user-info">
+            [ログイン中: <span th:text="${loginUser}">山田 太郎</span><span th:if="${isManager}"> (上司)</span>]
+            [<a th:href="@{/logout}">ログアウト</a>]
+        </div>
+    </div>
+
+    <div class="breadcrumb" th:text="${isManager} ? 'ホーム > 勤怠状況一覧 > 勤務時間集計' : 'ホーム > 勤怠状況一覧 > 部署内の月間出退勤'"></div>
+
+    <fieldset class="filter-box">
+        <legend th:text="${isManager} ? '[集計対象の指定]' : '[表示対象の指定（所属部署のみ）]'">[集計対象の指定]</legend>
+        <form th:action="@{/attendance/summary}" method="get">
+            <div class="filter-row">
+                <div>
+                    <label for="employeeId">対象社員：</label>
+                    <select id="employeeId" name="employeeId">
+                        <option th:each="emp : ${allEmployees}"
+                                th:value="${emp.id}"
+                                th:selected="${emp.id == targetEmployee.id}"
+                                th:text="'[' + ${emp.employeeNo} + '] ' + ${emp.name} + '（' + ${emp.department} + '）'">
+                            [01] 山田太郎（開発第1部）
+                        </option>
+                    </select>
+                </div>
+                <div>
+                    <label for="yearMonth">対象年月：</label>
+                    <input type="month" id="yearMonth" name="yearMonth" th:value="${yearMonth}" />
+                </div>
+                <button type="submit" class="btn" th:text="${isManager} ? '[ 表示・集計する ]' : '[ 出退勤を表示する ]'">[ 表示・集計する ]</button>
+            </div>
+        </form>
+    </fieldset>
+
+    <div class="table-header">
+        <span>
+            ■ <span th:text="${targetEmployee.name}">山田太郎</span>（社員番号: <span th:text="${targetEmployee.employeeNo}">01</span> / <span th:text="${targetEmployee.department}">開発第1部</span>）の<span th:text="${isManager} ? '勤務集計' : '出退勤記録'">勤務集計</span>
+        </span>
+        <span>対象月: <span th:text="${yearMonthLabel}">2026年10月</span></span>
+    </div>
+
+    <!-- 月間総勤務時間サマリー（管理者のみ表示） -->
+    <div class="summary-cards" th:if="${isManager}">
+        <div class="summary-card">
+            <div class="label">月間出勤日数</div>
+            <div class="value" th:text="${workDays} + '日'">20日</div>
+        </div>
+        <div class="summary-card">
+            <div class="label">月間の総勤務時間</div>
+            <div class="value" th:text="${totalWorkTime}">160時間00分</div>
+        </div>
+        <div class="summary-card">
+            <div class="label">月間の総残業時間（8時間超過分）</div>
+            <div class="value">
+                <span th:text="${totalOvertime}">10時間00分</span>
+                <span style="font-size: 14px;"
+                      th:style="'font-size: 14px; color:' + ${overtimeColor}"
+                      th:text="'(' + ${overtimeStatus} + ')'">(正常)</span>
+            </div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 125px;">日付</th>
+                <th style="width: 85px;">状況</th>
+                <th style="width: 100px;">勤務場所</th>
+                <th style="width: 85px;">出勤時刻</th>
+                <th style="width: 85px;">退勤時刻</th>
+                <!-- 休憩・勤務時間・残業・作業内容は管理者のみ表示 -->
+                <th th:if="${isManager}" style="width: 65px;">休憩</th>
+                <th th:if="${isManager}" style="width: 90px;">勤務時間</th>
+                <th th:if="${isManager}" style="width: 90px;">残業時間</th>
+                <th th:if="${isManager}">作業内容・補足</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="row : ${dailyList}" th:classappend="${row.weekend} ? 'weekend' : ''">
+                <td class="center" th:text="${row.dateLabel}">2026/10/01 (木)</td>
+                <td class="center" th:text="${row.statusLabel}">退勤済</td>
+                <td class="center" th:text="${row.workLocation}">オフィス</td>
+                <td class="center" th:text="${row.clockInTime}">09:00</td>
+                <td class="center" th:text="${row.clockOutTime}">18:00</td>
+                <!-- 管理者のみ表示 -->
+                <td th:if="${isManager}" class="center" th:text="${row.breakTime}">60分</td>
+                <td th:if="${isManager}" class="center" style="font-weight: bold;" th:text="${row.workTime}">8時間00分</td>
+                <td th:if="${isManager}" class="center" th:text="${row.overtime}">0時間00分</td>
+                <td th:if="${isManager}">
+                    <span th:if="${row.note != ''}"
+                          th:class="${row.note == '退勤未打刻'} ? 'note-warn' : 'note-info'"
+                          th:text="'[' + ${row.note} + '] '"></span>
+                    <span th:text="${row.dailyReport}"></span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div style="display: flex; gap: 10px;">
+        <a th:href="@{/attendance/list}" class="btn">[ 勤怠状況一覧に戻る ]</a>
+        <a href="/" class="btn">[ メニューに戻る ]</a>
+    </div>
+</div>
+
+</body>
+</html>

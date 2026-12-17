@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,14 +22,17 @@ public class AttendanceListController {
     private final EmployeeRepository employeeRepository;
     private final AttendanceRepository attendanceRepository;
 
-    // セッションからログイン中の社員IDを取得
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+
     private Long getCurrentEmpId(HttpSession session) {
         return (Long) session.getAttribute("loginEmpId");
     }
 
     // 一覧画面の表示
     @GetMapping("/attendance/list")
-    public String showList(Model model, HttpSession session) {
+    public String showList(@RequestParam(value = "dept", required = false) String dept,
+                           Model model,
+                           HttpSession session) {
         Long loginEmpId = getCurrentEmpId(session);
         if (loginEmpId == null) {
             return "redirect:/login";
@@ -40,12 +44,35 @@ public class AttendanceListController {
             return "redirect:/login";
         }
 
+        boolean isManager = myEmployee.isManagerAccount();
         String currentDept = (myEmployee.getDepartment() != null && !myEmployee.getDepartment().isBlank())
                 ? myEmployee.getDepartment()
                 : "開発第1部";
         LocalDate today = LocalDate.now();
 
-        List<Employee> employees = employeeRepository.findByDepartmentOrderByIdAsc(currentDept);
+        String selectedDept = currentDept;
+        List<Employee> employees;
+        List<String> departments = List.of(currentDept);
+
+        if (isManager) {
+            // 上司は全部署リストを取得し、部署切り替え・全社員表示が可能
+            departments = employeeRepository.findAllByOrderByEmployeeNoAsc().stream()
+                    .map(e -> (e.getDepartment() != null && !e.getDepartment().isBlank()) ? e.getDepartment() : "開発第1部")
+                    .distinct()
+                    .toList();
+
+            if (dept != null && !dept.isBlank()) {
+                selectedDept = dept;
+            }
+
+            if ("ALL".equals(selectedDept)) {
+                employees = employeeRepository.findAllByOrderByEmployeeNoAsc();
+            } else {
+                employees = employeeRepository.findByDepartmentOrderByIdAsc(selectedDept);
+            }
+        } else {
+            employees = employeeRepository.findByDepartmentOrderByIdAsc(currentDept);
+        }
 
         List<AttendanceListDto> dtoList = new ArrayList<>();
         int countWorking = 0;
@@ -57,6 +84,14 @@ public class AttendanceListController {
 
             WorkStatus status = recordOpt.map(AttendanceRecord::getWorkStatus).orElse(WorkStatus.BEFORE_WORK);
             String location = recordOpt.map(AttendanceRecord::getWorkLocation).orElse("-");
+            String clockInTime = recordOpt
+                    .map(AttendanceRecord::getClockInTime)
+                    .map(t -> t.format(TIME_FMT))
+                    .orElse("-");
+            String clockOutTime = recordOpt
+                    .map(AttendanceRecord::getClockOutTime)
+                    .map(t -> t.format(TIME_FMT))
+                    .orElse("-");
 
             if (status == WorkStatus.WORKING || status == WorkStatus.ON_BREAK) countWorking++;
             else if (status == WorkStatus.LEFT) countLeft++;
@@ -66,12 +101,19 @@ public class AttendanceListController {
                     ? "(自分)"
                     : (emp.getNote() != null && !emp.getNote().isBlank() ? emp.getNote() : "-");
 
+            String empDept = (emp.getDepartment() != null && !emp.getDepartment().isBlank())
+                    ? emp.getDepartment()
+                    : "開発第1部";
+
             dtoList.add(AttendanceListDto.builder()
                     .id(emp.getId())
                     .no(emp.getEmployeeNo())
                     .name(emp.getName())
+                    .department(empDept)
                     .statusLabel(status.getLabel())
                     .workLocation(location != null && !location.isBlank() ? location : "-")
+                    .clockInTime(clockInTime)
+                    .clockOutTime(clockOutTime)
                     .phone(emp.getPhone())
                     .email(emp.getEmail())
                     .note(note)
@@ -80,10 +122,12 @@ public class AttendanceListController {
 
         model.addAttribute("loginEmpId", loginEmpId);
         model.addAttribute("loginUser", myEmployee.getName());
-        model.addAttribute("department", currentDept);
+        model.addAttribute("department", "ALL".equals(selectedDept) ? "すべての部署" : selectedDept);
+        model.addAttribute("selectedDept", selectedDept);
+        model.addAttribute("departments", departments);
         model.addAttribute("targetDate", today);
         model.addAttribute("myEmployee", myEmployee);
-        model.addAttribute("isManager", myEmployee.isManagerAccount());
+        model.addAttribute("isManager", isManager);
         model.addAttribute("attendanceList", dtoList);
         model.addAttribute("countTotal", dtoList.size());
         model.addAttribute("countWorking", countWorking);
@@ -164,7 +208,6 @@ public class AttendanceListController {
                     ? loginEmp.getDepartment()
                     : "開発第1部");
 
-        // パスワード空欄時は初期パスワード "1234"
         String rawPassword = (password != null && !password.isBlank()) ? password.trim() : "1234";
 
         Employee newEmp = Employee.builder()
@@ -181,6 +224,7 @@ public class AttendanceListController {
         employeeRepository.save(newEmp);
 
         redirectAttributes.addFlashAttribute("successMessage", "社員「" + newEmp.getName() + "」を追加しました。");
+        redirectAttributes.addAttribute("dept", targetDept);
         return "redirect:/attendance/list";
     }
 
@@ -188,6 +232,7 @@ public class AttendanceListController {
     @PostMapping("/attendance/list/delete-employee")
     @Transactional
     public String deleteEmployee(@RequestParam("employeeId") Long employeeId,
+                                 @RequestParam(value = "dept", required = false) String dept,
                                  HttpSession session,
                                  RedirectAttributes redirectAttributes) {
 
@@ -218,6 +263,9 @@ public class AttendanceListController {
         employeeRepository.delete(target);
 
         redirectAttributes.addFlashAttribute("successMessage", "社員「" + target.getName() + "」を削除しました。");
+        if (dept != null && !dept.isBlank()) {
+            redirectAttributes.addAttribute("dept", dept);
+        }
         return "redirect:/attendance/list";
     }
 }

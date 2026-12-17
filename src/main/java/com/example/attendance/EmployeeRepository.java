@@ -13,4 +13,7 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     // 社員番号の重複チェック・検索用
     boolean existsByEmployeeNo(String employeeNo);
     Optional<Employee> findByEmployeeNo(String employeeNo);
+
+    // 全社員を社員番号順で取得（勤務時間集計用）
+    List<Employee> findAllByOrderByEmployeeNoAsc();
 }

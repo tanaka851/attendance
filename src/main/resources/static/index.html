@@ -64,9 +64,9 @@
   <div class="grid">
     <div class="card">
       <h3>今月の勤務概況 (リアルタイム)</h3>
-      <p>・総労働時間: 128時間30分</p>
-      <p>・当月残業時間: 18時間15分 <span style="color:green;">(正常)</span></p>
-      <p>・出勤日数: 16日</p>
+      <p>・総労働時間: <span id="monthly-work-time">読み込み中...</span></p>
+      <p>・当月残業時間: <span id="monthly-overtime">読み込み中...</span> <span id="overtime-badge" style="color:green;"></span></p>
+      <p>・出勤日数: <span id="monthly-work-days">-</span></p>
     </div>
     <div class="card">
       <h3>仕事内容の報告 <span id="report-note" style="font-size:12px; color:#666;">（会社以外の場合）</span></h3>
@@ -140,6 +140,14 @@
     document.getElementById('btn-out').disabled = (data.status !== 'WORKING');
     document.getElementById('btn-break-start').disabled = (data.status !== 'WORKING');
     document.getElementById('btn-break-end').disabled = (data.status !== 'ON_BREAK');
+
+    // 今月の勤務概況の反映
+    document.getElementById('monthly-work-time').innerText = data.monthlyWorkTime || "0時間0分";
+    document.getElementById('monthly-overtime').innerText = data.monthlyOvertime || "0時間0分";
+    const badge = document.getElementById('overtime-badge');
+    badge.innerText = `(${data.overtimeStatus || "正常"})`;
+    badge.style.color = data.overtimeColor || "green";
+    document.getElementById('monthly-work-days').innerText = `${data.monthlyWorkDays ?? 0}日`;
   }
 
   // 打刻API呼び出し（U-02）
@@ -181,6 +189,7 @@
   }
 
   loadDashboard();
+  setInterval(loadDashboard, 60000);
 </script>
 </body>
 </html>
