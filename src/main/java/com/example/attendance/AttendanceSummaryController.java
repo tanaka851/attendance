@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
@@ -30,6 +31,7 @@ public class AttendanceSummaryController {
     private final EmployeeRepository employeeRepository;
     private final AttendanceRepository attendanceRepository;
 
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy/MM/dd");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -58,12 +60,12 @@ public class AttendanceSummaryController {
                 : "開発第1部";
 
         // 2. 対象年月の決定
-        YearMonth targetMonth = YearMonth.now();
+        YearMonth targetMonth = YearMonth.now(JST);
         if (yearMonthStr != null && !yearMonthStr.isBlank()) {
             try {
                 targetMonth = YearMonth.parse(yearMonthStr.trim());
             } catch (DateTimeParseException ignored) {
-                targetMonth = YearMonth.now();
+                targetMonth = YearMonth.now(JST);
             }
         }
 
@@ -108,8 +110,8 @@ public class AttendanceSummaryController {
                 ));
 
         // 6. 1日〜末日までの明細作成
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        LocalDate today = LocalDate.now(JST);
+        LocalTime now = LocalTime.now(JST);
 
         List<DailyAttendanceSummaryDto> dailyList = new ArrayList<>();
         long totalWorkMinutes = 0;

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,7 @@ public class AttendanceListController {
     private final EmployeeRepository employeeRepository;
     private final AttendanceRepository attendanceRepository;
 
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private Long getCurrentEmpId(HttpSession session) {
@@ -48,7 +50,7 @@ public class AttendanceListController {
         String currentDept = (myEmployee.getDepartment() != null && !myEmployee.getDepartment().isBlank())
                 ? myEmployee.getDepartment()
                 : "開発第1部";
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(JST);
 
         String selectedDept = currentDept;
         List<Employee> employees;

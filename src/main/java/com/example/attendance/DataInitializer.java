@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Slf4j
 @Component
@@ -15,6 +16,8 @@ public class DataInitializer implements CommandLineRunner {
 
     private final EmployeeRepository employeeRepository;
     private final AttendanceRepository attendanceRepository;
+
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
 
     @Override
     @Transactional
@@ -39,7 +42,7 @@ public class DataInitializer implements CommandLineRunner {
                 return;
             }
 
-            LocalDate today = LocalDate.now();
+            LocalDate today = LocalDate.now(JST);
 
             // 1. 社員データの登録（初期パスワードは全員 "1234"）
             Employee emp1 = employeeRepository.save(Employee.builder()

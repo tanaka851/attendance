@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,7 @@ public class DashboardApiController {
     private final AttendanceRepository repository;
     private final EmployeeRepository employeeRepository;
 
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private Long getCurrentEmpId(HttpSession session) {
@@ -39,7 +41,7 @@ public class DashboardApiController {
     public ResponseEntity<?> getDashboard(HttpSession session) {
         Long empId = getCurrentEmpId(session);
         Employee emp = employeeRepository.findById(empId).orElse(new Employee());
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(JST);
 
         AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, today)
                 .orElseGet(() -> AttendanceRecord.builder()
@@ -64,7 +66,7 @@ public class DashboardApiController {
         long totalWorkMinutes = 0;
         long totalOvertimeMinutes = 0;
         int workDays = 0;
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.now(JST);
 
         for (AttendanceRecord r : monthlyRecords) {
             if (r.getClockInTime() == null) {
@@ -138,10 +140,11 @@ public class DashboardApiController {
             return ResponseEntity.badRequest().body(Map.of("message", "打刻種別が指定されていません。"));
         }
 
-        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, LocalDate.now())
+        LocalDate today = LocalDate.now(JST);
+        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, today)
                 .orElseGet(() -> AttendanceRecord.builder()
                         .employeeId(empId)
-                        .targetDate(LocalDate.now())
+                        .targetDate(today)
                         .workStatus(WorkStatus.BEFORE_WORK)
                         .workLocation(body.getOrDefault("workLocation", "オフィス"))
                         .build());
@@ -151,7 +154,7 @@ public class DashboardApiController {
             record.setWorkLocation(requestedLocation);
         }
 
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.now(JST);
         String message;
 
         switch (type) {
@@ -217,10 +220,11 @@ public class DashboardApiController {
             return ResponseEntity.badRequest().body(Map.of("message", "勤務場所を選択してください。"));
         }
 
-        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, LocalDate.now())
+        LocalDate today = LocalDate.now(JST);
+        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, today)
                 .orElseGet(() -> AttendanceRecord.builder()
                         .employeeId(empId)
-                        .targetDate(LocalDate.now())
+                        .targetDate(today)
                         .workStatus(WorkStatus.BEFORE_WORK)
                         .build());
 
@@ -235,10 +239,11 @@ public class DashboardApiController {
     public ResponseEntity<?> saveReport(@RequestBody Map<String, String> body, HttpSession session) {
         Long empId = getCurrentEmpId(session);
 
-        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, LocalDate.now())
+        LocalDate today = LocalDate.now(JST);
+        AttendanceRecord record = repository.findByEmployeeIdAndTargetDate(empId, today)
                 .orElseGet(() -> AttendanceRecord.builder()
                         .employeeId(empId)
-                        .targetDate(LocalDate.now())
+                        .targetDate(today)
                         .workStatus(WorkStatus.BEFORE_WORK)
                         .workLocation("オフィス")
                         .build());
